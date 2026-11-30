@@ -22,8 +22,8 @@
       "$construct_type": "editor.run.ProgramRunConfig",
       "_params": {
         "$construct_type": "editor.run.ProgramRunConfigParameters",
-        "_name": "RateCli",
-        "_fqn": "scratch.RateCli",
+        "_name": "TestDB",
+        "_fqn": "scratch.TestDB",
         "_vmArgs": null,
         "_progArgs": null,
         "_workingDir": null,
@@ -35,8 +35,8 @@
       "$construct_type": "editor.run.ProgramRunConfig",
       "_params": {
         "$construct_type": "editor.run.ProgramRunConfigParameters",
-        "_name": "TestDB",
-        "_fqn": "scratch.TestDB",
+        "_name": "RateCli",
+        "_fqn": "scratch.RateCli",
         "_vmArgs": null,
         "_progArgs": null,
         "_workingDir": null,
@@ -84,7 +84,7 @@
       }
     }
   ],
-  "MruRunConfig": "RateCli",
+  "MruRunConfig": "TestDB",
   "Settings": [
     {
       "$construct_type": "editor.settings.CompilerSettings",
