@@ -460,7 +460,7 @@ class DatabaseManager {
     }
   }
 
-  private static function closeQuietly(rs : ResultSet, stmt : PreparedStatement, conn : Connection) {
+  public static function closeQuietly(rs : ResultSet, stmt : PreparedStatement, conn : Connection) {
     if (rs != null) {
       try { rs.close() } catch (e : Exception) {}
     }
