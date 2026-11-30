@@ -113,4 +113,4 @@ A few Gosu-specific capabilities used in this codebase that stand out for insura
 
 ## Next Steps
 
-- **Clean Up Scratch & Legacy Artifacts:** Update `scratch/TestDB.gsp` to pass `BigDecimal` values to `DatabaseManager.persistQuote` and query `quote_audit_log` (instead of `quote_history`), and remove unused `hibernate.cfg.xml` / `Hibernate5Libs` entries if no longer needed.
+- Implement legacy ORM (Hibernate).
