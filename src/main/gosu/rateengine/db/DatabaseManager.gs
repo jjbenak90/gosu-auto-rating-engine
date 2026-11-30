@@ -3,6 +3,7 @@ package rateengine.db
 uses rateengine.db.handlers.AgeFactorHandler
 uses rateengine.db.handlers.SystemParameterHandler
 uses rateengine.db.handlers.TerritoryBaseRateHandler
+uses rateengine.db.handlers.VehicleSymbolFactorHandler
 uses rateengine.model.PolicyRiskProfile
 uses java.math.BigDecimal
 uses java.sql.Connection
@@ -168,37 +169,7 @@ class DatabaseManager {
   }
 
   public static function fetchVehicleSymbolFactor(symbol : int, ratingDate : Date) : double {
-    var effectiveDate = ratingDate != null ? ratingDate : new Date()
-    var conn : Connection = null
-    var stmt : PreparedStatement = null
-    var rs : ResultSet = null
-    var factor = 1.0
-
-    try {
-      conn = getConnection()
-      var sql = "SELECT factor FROM vehicle_symbol_factors " +
-          "WHERE symbol = ? " +
-          "AND effective_date <= ? " +
-          "AND (expiration_date IS NULL OR ? < expiration_date) " +
-          "ORDER BY effective_date DESC LIMIT 1"
-      stmt = conn.prepareStatement(sql)
-      stmt.setInt(SQL_SYMBOL_INDEX, symbol)
-      var sqlDate = new java.sql.Date(effectiveDate.Time)
-      stmt.setDate(SQL_SYMBOL_DATE_START_INDEX, sqlDate)
-      stmt.setDate(SQL_SYMBOL_DATE_END_INDEX, sqlDate)
-      rs = stmt.executeQuery()
-      if (rs.next()) {
-        factor = rs.getDouble("factor")
-      } else {
-        factor = fetchSystemParameter(SystemParameterHandler.PARAM_DEFAULT_FACTOR, effectiveDate)
-      }
-    } catch (e : Exception) {
-      print("[DB ERROR] Failed to fetch vehicle symbol factor for ${symbol} on ${effectiveDate}: " + e.getMessage())
-    } finally {
-      closeQuietly(rs, stmt, conn)
-    }
-
-    return factor
+    return VehicleSymbolFactorHandler.getVehicleSymbolFactor(symbol, ratingDate)
   }
 
   public static function calculateTotalViolations(profile : PolicyRiskProfile) : int {
