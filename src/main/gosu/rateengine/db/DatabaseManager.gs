@@ -1,5 +1,6 @@
 package rateengine.db
 
+uses rateengine.db.handlers.AgeFactorHandler
 uses rateengine.db.handlers.SystemParameterHandler
 uses rateengine.db.handlers.TerritoryBaseRateHandler
 uses rateengine.model.PolicyRiskProfile
@@ -27,7 +28,6 @@ class DatabaseManager {
   private static final var ENV_DB_USER : String = "RATING_DB_USER"
   private static final var ENV_DB_PASSWORD : String = "RATING_DB_PASSWORD"
 
-  private static final var DEFAULT_UNIT_FACTOR : double = 1.0
   private static final var MIN_ELIGIBLE_DRIVER_AGE : int = 16
   private static final var MAX_ELIGIBLE_DRIVER_AGE : int = 105
   private static final var PREFERRED_MIN_AGE : int = 25
@@ -47,11 +47,6 @@ class DatabaseManager {
   private static final var TIER_PREFERRED : String = "TIER_1_PREFERRED"
   private static final var TIER_STANDARD : String = "TIER_2_STANDARD"
   private static final var TIER_HIGH_RISK : String = "TIER_3_HIGH_RISK"
-
-  private static final var SQL_AGE_MIN_INDEX : int = 1
-  private static final var SQL_AGE_MAX_INDEX : int = 2
-  private static final var SQL_AGE_DATE_START_INDEX : int = 3
-  private static final var SQL_AGE_DATE_END_INDEX : int = 4
 
   private static final var SQL_VIOLATION_TYPE_INDEX : int = 1
   private static final var SQL_VIOLATION_DATE_START_INDEX : int = 2
@@ -127,38 +122,7 @@ class DatabaseManager {
   }
 
   public static function fetchAgeFactor(age : int, ratingDate : Date) : double {
-    var effectiveDate = ratingDate != null ? ratingDate : new Date()
-    var conn : Connection = null
-    var stmt : PreparedStatement = null
-    var rs : ResultSet = null
-    var factor = DEFAULT_UNIT_FACTOR
-
-    try {
-      conn = getConnection()
-      var sql = "SELECT factor FROM age_factors " +
-          "WHERE min_age <= ? AND max_age >= ? " +
-          "AND effective_date <= ? " +
-          "AND (expiration_date IS NULL OR ? < expiration_date) " +
-          "ORDER BY effective_date DESC LIMIT 1"
-      stmt = conn.prepareStatement(sql)
-      stmt.setInt(SQL_AGE_MIN_INDEX, age)
-      stmt.setInt(SQL_AGE_MAX_INDEX, age)
-      var sqlDate = new java.sql.Date(effectiveDate.Time)
-      stmt.setDate(SQL_AGE_DATE_START_INDEX, sqlDate)
-      stmt.setDate(SQL_AGE_DATE_END_INDEX, sqlDate)
-      rs = stmt.executeQuery()
-      if (rs.next()) {
-        factor = rs.getDouble("factor")
-      } else {
-        factor = fetchSystemParameter(SystemParameterHandler.PARAM_DEFAULT_FACTOR, effectiveDate)
-      }
-    } catch (e : Exception) {
-      print("[DB ERROR] Failed to fetch age factor for age ${age} on ${effectiveDate}: " + e.getMessage())
-    } finally {
-      closeQuietly(rs, stmt, conn)
-    }
-
-    return factor
+    return AgeFactorHandler.getAgeFactor(age, ratingDate)
   }
 
   public static function fetchViolationSurcharge(violationType : String) : double {
@@ -208,7 +172,7 @@ class DatabaseManager {
     var conn : Connection = null
     var stmt : PreparedStatement = null
     var rs : ResultSet = null
-    var factor = DEFAULT_UNIT_FACTOR
+    var factor = 1.0
 
     try {
       conn = getConnection()
