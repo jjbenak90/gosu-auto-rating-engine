@@ -2,10 +2,11 @@
   "Title": "Gosu Experiment",
   "Version": 2,
   "Name": "GOSU-auto-rating-engine",
-  "ActiveTab": "src/main/gosu/rateengine/db/handlers/VehicleSymbolFactorHandler.gs",
+  "ActiveTab": "src/main/gosu/rateengine/db/handlers/ViolationFactorHandler.gs",
   "Tabs": [
     "src/main/gosu/rateengine/db/handlers/AgeFactorHandler.gs",
-    "src/main/gosu/rateengine/db/handlers/VehicleSymbolFactorHandler.gs"
+    "src/main/gosu/rateengine/db/handlers/VehicleSymbolFactorHandler.gs",
+    "src/main/gosu/rateengine/db/handlers/ViolationFactorHandler.gs"
   ],
   "SourcePath": [
     "src/main/gosu",

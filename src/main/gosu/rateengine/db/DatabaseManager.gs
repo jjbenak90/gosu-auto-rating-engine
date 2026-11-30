@@ -4,6 +4,7 @@ uses rateengine.db.handlers.AgeFactorHandler
 uses rateengine.db.handlers.SystemParameterHandler
 uses rateengine.db.handlers.TerritoryBaseRateHandler
 uses rateengine.db.handlers.VehicleSymbolFactorHandler
+uses rateengine.db.handlers.ViolationFactorHandler
 uses rateengine.model.PolicyRiskProfile
 uses java.math.BigDecimal
 uses java.sql.Connection
@@ -48,10 +49,6 @@ class DatabaseManager {
   private static final var TIER_PREFERRED : String = "TIER_1_PREFERRED"
   private static final var TIER_STANDARD : String = "TIER_2_STANDARD"
   private static final var TIER_HIGH_RISK : String = "TIER_3_HIGH_RISK"
-
-  private static final var SQL_VIOLATION_TYPE_INDEX : int = 1
-  private static final var SQL_VIOLATION_DATE_START_INDEX : int = 2
-  private static final var SQL_VIOLATION_DATE_END_INDEX : int = 3
 
   private static final var SQL_SYMBOL_INDEX : int = 1
   private static final var SQL_SYMBOL_DATE_START_INDEX : int = 2
@@ -131,37 +128,7 @@ class DatabaseManager {
   }
 
   public static function fetchViolationSurcharge(violationType : String, ratingDate : Date) : double {
-    var effectiveDate = ratingDate != null ? ratingDate : new Date()
-    var conn : Connection = null
-    var stmt : PreparedStatement = null
-    var rs : ResultSet = null
-    var surcharge = 0.0
-
-    try {
-      conn = getConnection()
-      var sql = "SELECT surcharge_amount FROM violation_factors " +
-          "WHERE violation_type = ? " +
-          "AND effective_date <= ? " +
-          "AND (expiration_date IS NULL OR ? < expiration_date) " +
-          "ORDER BY effective_date DESC LIMIT 1"
-      stmt = conn.prepareStatement(sql)
-      stmt.setString(SQL_VIOLATION_TYPE_INDEX, violationType)
-      var sqlDate = new java.sql.Date(effectiveDate.Time)
-      stmt.setDate(SQL_VIOLATION_DATE_START_INDEX, sqlDate)
-      stmt.setDate(SQL_VIOLATION_DATE_END_INDEX, sqlDate)
-      rs = stmt.executeQuery()
-      if (rs.next()) {
-        surcharge = rs.getDouble("surcharge_amount")
-      } else {
-        surcharge = fetchSystemParameter(SystemParameterHandler.PARAM_DEFAULT_SURCHARGE, effectiveDate)
-      }
-    } catch (e : Exception) {
-      print("[DB ERROR] Failed to fetch violation surcharge for ${violationType} on ${effectiveDate}: " + e.getMessage())
-    } finally {
-      closeQuietly(rs, stmt, conn)
-    }
-
-    return surcharge
+    return ViolationFactorHandler.getViolationSurcharge(violationType, ratingDate)
   }
 
   public static function fetchVehicleSymbolFactor(symbol : int) : double {
