@@ -4,6 +4,7 @@ uses rateengine.db.DatabaseManager
 uses rateengine.model.PolicyRiskProfile
 uses rateengine.model.RatingWorksheet
 uses rateengine.rules.SurchargeEvaluator
+uses rateengine.rules.UnderwritingRuleEvaluator
 uses java.math.BigDecimal
 uses java.math.RoundingMode
 uses java.text.SimpleDateFormat
@@ -149,7 +150,7 @@ public static function main(args : String[]) {
     var basePremium = afterVehicle.add(totalViolationSurcharge)
     worksheet.recordStep("MVR_VIOLATION_SURCHARGES", totalViolationSurcharge, basePremium, "Major: ${profile.MajorViolations}, Minor: ${profile.MinorViolations}")
 
-    var underwritingTier = DatabaseManager.fetchUnderwritingTier(profile)
+    var underwritingTier = UnderwritingRuleEvaluator.fetchUnderwritingTier(profile)
     var dynamicRule = SurchargeEvaluator.getDefaultSurchargeBlock(effectiveRatingDate)
     var surchargeMultiplier = SurchargeEvaluator.evaluateDynamicSurcharge(profile, dynamicRule)
     var rawTotal = basePremium.multiply(surchargeMultiplier)

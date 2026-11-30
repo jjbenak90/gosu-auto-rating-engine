@@ -19,9 +19,9 @@ class SurchargeEvaluator {
     var preferredMultiplier = DatabaseManager.fetchSystemParameter("PREFERRED_SURCHARGE_MULTIPLIER", effectiveDate)
 
     return \ profile : PolicyRiskProfile -> {
-      if (profile.UnderwritingTier == "TIER_3_HIGH_RISK") {
+      if (profile.UnderwritingTier == UnderwritingRuleEvaluator.TIER_HIGH_RISK) {
         return highRiskMultiplier
-      } else if (profile.UnderwritingTier == "TIER_1_PREFERRED") {
+      } else if (profile.UnderwritingTier == UnderwritingRuleEvaluator.TIER_PREFERRED) {
         return preferredMultiplier
       } else {
         return standardMultiplier

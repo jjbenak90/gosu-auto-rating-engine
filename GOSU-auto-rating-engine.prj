@@ -2,12 +2,13 @@
   "Title": "Gosu Experiment",
   "Version": 2,
   "Name": "GOSU-auto-rating-engine",
-  "ActiveTab": "src/main/gosu/rateengine/db/handlers/QuoteAuditHandler.gs",
+  "ActiveTab": "src/main/gosu/rateengine/rules/UnderwritingRuleEvaluator.gs",
   "Tabs": [
     "src/main/gosu/rateengine/db/handlers/AgeFactorHandler.gs",
     "src/main/gosu/rateengine/db/handlers/VehicleSymbolFactorHandler.gs",
     "src/main/gosu/rateengine/db/handlers/ViolationFactorHandler.gs",
-    "src/main/gosu/rateengine/db/handlers/QuoteAuditHandler.gs"
+    "src/main/gosu/rateengine/db/handlers/QuoteAuditHandler.gs",
+    "src/main/gosu/rateengine/rules/UnderwritingRuleEvaluator.gs"
   ],
   "SourcePath": [
     "src/main/gosu",

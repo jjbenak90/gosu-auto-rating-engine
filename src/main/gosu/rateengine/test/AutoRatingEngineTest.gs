@@ -5,6 +5,7 @@ uses rateengine.ProductionAutoRatingEngine
 uses rateengine.model.PolicyRiskProfile
 uses rateengine.model.RatingWorksheet
 uses rateengine.rules.SurchargeEvaluator
+uses rateengine.rules.UnderwritingRuleEvaluator
 uses java.math.BigDecimal
 uses java.math.RoundingMode
 uses java.sql.Timestamp
@@ -98,7 +99,7 @@ class AutoRatingEngineTest {
   public static function testEnhancementPropertiesAndTiers() {
     print("- testEnhancementPropertiesAndTiers")
     var profile = createBaselineProfile()
-    var tier = DatabaseManager.fetchUnderwritingTier(profile)
+    var tier = UnderwritingRuleEvaluator.fetchUnderwritingTier(profile)
     if (tier != TIER_STANDARD) {
       throw new RuntimeException("testEnhancementPropertiesAndTiers failed: expected ${TIER_STANDARD}, got ${tier}")
     }
