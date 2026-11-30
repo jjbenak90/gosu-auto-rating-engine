@@ -1,5 +1,6 @@
 package rateengine.db
 
+uses rateengine.db.handlers.SystemParameterHandler
 uses rateengine.model.PolicyRiskProfile
 uses java.math.BigDecimal
 uses java.sql.Connection
@@ -25,14 +26,6 @@ class DatabaseManager {
   private static final var ENV_DB_USER : String = "RATING_DB_USER"
   private static final var ENV_DB_PASSWORD : String = "RATING_DB_PASSWORD"
 
-  private static final var PARAM_DEFAULT_BASE_RATE : String = "DEFAULT_BASE_RATE"
-  private static final var PARAM_DEFAULT_FACTOR : String = "DEFAULT_FACTOR"
-  private static final var PARAM_DEFAULT_SURCHARGE : String = "DEFAULT_SURCHARGE"
-  private static final var PARAM_HIGH_RISK_SURCHARGE_MULTIPLIER : String = "HIGH_RISK_SURCHARGE_MULTIPLIER"
-  private static final var PARAM_STANDARD_SURCHARGE_MULTIPLIER : String = "STANDARD_SURCHARGE_MULTIPLIER"
-  private static final var PARAM_PREFERRED_SURCHARGE_MULTIPLIER : String = "PREFERRED_SURCHARGE_MULTIPLIER"
-
-  private static final var DEFAULT_FALLBACK_VALUE : double = 0.0
   private static final var DEFAULT_UNIT_FACTOR : double = 1.0
   private static final var MIN_ELIGIBLE_DRIVER_AGE : int = 16
   private static final var MAX_ELIGIBLE_DRIVER_AGE : int = 105
@@ -53,10 +46,6 @@ class DatabaseManager {
   private static final var TIER_PREFERRED : String = "TIER_1_PREFERRED"
   private static final var TIER_STANDARD : String = "TIER_2_STANDARD"
   private static final var TIER_HIGH_RISK : String = "TIER_3_HIGH_RISK"
-
-  private static final var SQL_PARAM_KEY_INDEX : int = 1
-  private static final var SQL_PARAM_DATE_START_INDEX : int = 2
-  private static final var SQL_PARAM_DATE_END_INDEX : int = 3
 
   private static final var SQL_TERRITORY_INDEX : int = 1
   private static final var SQL_COVERAGE_INDEX : int = 2
@@ -126,35 +115,7 @@ class DatabaseManager {
   }
 
   public static function fetchSystemParameter(paramKey : String, ratingDate : Date) : double {
-    var effectiveDate = ratingDate != null ? ratingDate : new Date()
-    var conn : Connection = null
-    var stmt : PreparedStatement = null
-    var rs : ResultSet = null
-    var value = DEFAULT_FALLBACK_VALUE
-
-    try {
-      conn = getConnection()
-      var sql = "SELECT param_value FROM system_parameters " +
-          "WHERE param_key = ? " +
-          "AND effective_date <= ? " +
-          "AND (expiration_date IS NULL OR ? < expiration_date) " +
-          "ORDER BY effective_date DESC LIMIT 1"
-      stmt = conn.prepareStatement(sql)
-      stmt.setString(SQL_PARAM_KEY_INDEX, paramKey)
-      var sqlDate = new java.sql.Date(effectiveDate.Time)
-      stmt.setDate(SQL_PARAM_DATE_START_INDEX, sqlDate)
-      stmt.setDate(SQL_PARAM_DATE_END_INDEX, sqlDate)
-      rs = stmt.executeQuery()
-      if (rs.next()) {
-        value = rs.getDouble("param_value")
-      }
-    } catch (e : Exception) {
-      print("[DB ERROR] Failed to fetch system parameter ${paramKey} for date ${effectiveDate}: " + e.getMessage())
-    } finally {
-      closeQuietly(rs, stmt, conn)
-    }
-
-    return value
+    return SystemParameterHandler.getParameter(paramKey, ratingDate)
   }
 
   public static function fetchBaseLossCost(territoryCode : String, coverageType : String) : double {
@@ -166,7 +127,7 @@ class DatabaseManager {
     var conn : Connection = null
     var stmt : PreparedStatement = null
     var rs : ResultSet = null
-    var rate = DEFAULT_FALLBACK_VALUE
+    var rate = 0.0
 
     try {
       conn = getConnection()
@@ -185,7 +146,7 @@ class DatabaseManager {
       if (rs.next()) {
         rate = rs.getDouble("base_loss_cost")
       } else {
-        rate = fetchSystemParameter(PARAM_DEFAULT_BASE_RATE, effectiveDate)
+        rate = fetchSystemParameter(SystemParameterHandler.PARAM_DEFAULT_BASE_RATE, effectiveDate)
       }
     } catch (e : Exception) {
       print("[DB ERROR] Failed to fetch base loss cost for ${territoryCode}/${coverageType} on ${effectiveDate}: " + e.getMessage())
@@ -224,7 +185,7 @@ class DatabaseManager {
       if (rs.next()) {
         factor = rs.getDouble("factor")
       } else {
-        factor = fetchSystemParameter(PARAM_DEFAULT_FACTOR, effectiveDate)
+        factor = fetchSystemParameter(SystemParameterHandler.PARAM_DEFAULT_FACTOR, effectiveDate)
       }
     } catch (e : Exception) {
       print("[DB ERROR] Failed to fetch age factor for age ${age} on ${effectiveDate}: " + e.getMessage())
@@ -244,7 +205,7 @@ class DatabaseManager {
     var conn : Connection = null
     var stmt : PreparedStatement = null
     var rs : ResultSet = null
-    var surcharge = DEFAULT_FALLBACK_VALUE
+    var surcharge = 0.0
 
     try {
       conn = getConnection()
@@ -262,7 +223,7 @@ class DatabaseManager {
       if (rs.next()) {
         surcharge = rs.getDouble("surcharge_amount")
       } else {
-        surcharge = fetchSystemParameter(PARAM_DEFAULT_SURCHARGE, effectiveDate)
+        surcharge = fetchSystemParameter(SystemParameterHandler.PARAM_DEFAULT_SURCHARGE, effectiveDate)
       }
     } catch (e : Exception) {
       print("[DB ERROR] Failed to fetch violation surcharge for ${violationType} on ${effectiveDate}: " + e.getMessage())
@@ -300,7 +261,7 @@ class DatabaseManager {
       if (rs.next()) {
         factor = rs.getDouble("factor")
       } else {
-        factor = fetchSystemParameter(PARAM_DEFAULT_FACTOR, effectiveDate)
+        factor = fetchSystemParameter(SystemParameterHandler.PARAM_DEFAULT_FACTOR, effectiveDate)
       }
     } catch (e : Exception) {
       print("[DB ERROR] Failed to fetch vehicle symbol factor for ${symbol} on ${effectiveDate}: " + e.getMessage())
@@ -347,11 +308,11 @@ class DatabaseManager {
   public static function evaluateDynamicModifier(profile : PolicyRiskProfile) : double {
     var tier = fetchUnderwritingTier(profile)
     if (tier == TIER_HIGH_RISK) {
-      return fetchSystemParameter(PARAM_HIGH_RISK_SURCHARGE_MULTIPLIER)
+      return fetchSystemParameter(SystemParameterHandler.PARAM_HIGH_RISK_SURCHARGE_MULTIPLIER)
     } else if (tier == TIER_PREFERRED) {
-      return fetchSystemParameter(PARAM_PREFERRED_SURCHARGE_MULTIPLIER)
+      return fetchSystemParameter(SystemParameterHandler.PARAM_PREFERRED_SURCHARGE_MULTIPLIER)
     }
-    return fetchSystemParameter(PARAM_STANDARD_SURCHARGE_MULTIPLIER)
+    return fetchSystemParameter(SystemParameterHandler.PARAM_STANDARD_SURCHARGE_MULTIPLIER)
   }
 
   public static function evaluateDynamicModifier(
