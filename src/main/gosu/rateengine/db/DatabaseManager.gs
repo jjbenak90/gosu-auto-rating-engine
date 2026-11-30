@@ -21,7 +21,6 @@ class DatabaseManager {
 
   private static final var DEFAULT_DB_URL : String = "jdbc:postgresql://localhost:5432/auto_rating_db"
   private static final var DEFAULT_DB_USER : String = "postgres"
-  private static final var DEFAULT_DB_PASSWORD : String = "enchanter90!"
 
   private static final var PROP_DB_URL : String = "rating.db.url"
   private static final var PROP_DB_USER : String = "rating.db.user"
@@ -64,22 +63,26 @@ class DatabaseManager {
   }
 
   public static function getConnection() : Connection {
-    var url = resolveConfig(PROP_DB_URL, ENV_DB_URL, DEFAULT_DB_URL)
-    var user = resolveConfig(PROP_DB_USER, ENV_DB_USER, DEFAULT_DB_USER)
-    var password = resolveConfig(PROP_DB_PASSWORD, ENV_DB_PASSWORD, DEFAULT_DB_PASSWORD)
+      var url = resolveConfig(PROP_DB_URL, ENV_DB_URL, DEFAULT_DB_URL)
+      var user = resolveConfig(PROP_DB_USER, ENV_DB_USER, DEFAULT_DB_USER)
+      var password = resolveConfig(PROP_DB_PASSWORD, ENV_DB_PASSWORD, null)
 
-    try {
-      Class.forName("org.postgresql.Driver")
-      var props = new Properties()
-      props.setProperty("user", user)
-      props.setProperty("password", password)
-      return DriverManager.getConnection(url, props)
-    } catch (e : ClassNotFoundException) {
-      throw new RuntimeException("PostgreSQL JDBC Driver not found on classpath", e)
-    } catch (e : SQLException) {
-      throw new RuntimeException("Failed to connect to PostgreSQL database at ${url}", e)
+      if (password == null or password.trim().length == 0) {
+        throw new RuntimeException("Missing required database password: set ${ENV_DB_PASSWORD} or ${PROP_DB_PASSWORD}")
+      }
+
+      try {
+        Class.forName("org.postgresql.Driver")
+        var props = new Properties()
+        props.setProperty("user", user)
+        props.setProperty("password", password)
+        return DriverManager.getConnection(url, props)
+      } catch (e : ClassNotFoundException) {
+        throw new RuntimeException("PostgreSQL JDBC Driver not found on classpath", e)
+      } catch (e : SQLException) {
+        throw new RuntimeException("Failed to connect to PostgreSQL database at ${url}", e)
+      }
     }
-  }
 
   public static function fetchSystemParameter(paramKey : String) : double {
     return fetchSystemParameter(paramKey, new Date())
