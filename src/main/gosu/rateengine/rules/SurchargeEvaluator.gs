@@ -8,11 +8,13 @@ uses java.util.Date
 
 class SurchargeEvaluator {
 
-  public static function getDefaultSurchargeBlock() : block(profile : PolicyRiskProfile) : double {
+  private static final var FACTOR_SCALE : int = 4
+
+  public static function getDefaultSurchargeBlock() : block(profile : PolicyRiskProfile) : BigDecimal {
     return getDefaultSurchargeBlock(new Date())
   }
 
-  public static function getDefaultSurchargeBlock(ratingDate : Date) : block(profile : PolicyRiskProfile) : double {
+  public static function getDefaultSurchargeBlock(ratingDate : Date) : block(profile : PolicyRiskProfile) : BigDecimal {
     var effectiveDate = ratingDate != null ? ratingDate : new Date()
     var highRiskMultiplier = DatabaseManager.fetchSystemParameter("HIGH_RISK_SURCHARGE_MULTIPLIER", effectiveDate)
     var standardMultiplier = DatabaseManager.fetchSystemParameter("STANDARD_SURCHARGE_MULTIPLIER", effectiveDate)
@@ -31,12 +33,13 @@ class SurchargeEvaluator {
 
   public static function evaluateDynamicSurcharge(
       profile : PolicyRiskProfile,
-      surchargeRule : block(profile : PolicyRiskProfile) : double
+      surchargeRule : block(profile : PolicyRiskProfile) : BigDecimal
   ) : BigDecimal {
     if (surchargeRule == null) {
-      return BigDecimal.ONE.setScale(4, RoundingMode.HALF_UP)
+      return BigDecimal.ONE.setScale(FACTOR_SCALE, RoundingMode.HALF_UP)
     }
     var rawFactor = surchargeRule(profile)
-    return BigDecimal.valueOf(rawFactor).setScale(4, RoundingMode.HALF_UP)
+    var effectiveFactor = rawFactor != null ? rawFactor : BigDecimal.ONE
+    return effectiveFactor.setScale(FACTOR_SCALE, RoundingMode.HALF_UP)
   }
 }

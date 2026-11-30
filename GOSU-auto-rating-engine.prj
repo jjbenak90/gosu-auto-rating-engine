@@ -2,13 +2,14 @@
   "Title": "Gosu Experiment",
   "Version": 2,
   "Name": "GOSU-auto-rating-engine",
-  "ActiveTab": "src/main/gosu/rateengine/rules/UnderwritingRuleEvaluator.gs",
+  "ActiveTab": "src/main/gosu/rateengine/test/AutoRatingEngineTest.gs",
   "Tabs": [
     "src/main/gosu/rateengine/db/handlers/AgeFactorHandler.gs",
-    "src/main/gosu/rateengine/db/handlers/VehicleSymbolFactorHandler.gs",
     "src/main/gosu/rateengine/db/handlers/ViolationFactorHandler.gs",
     "src/main/gosu/rateengine/db/handlers/QuoteAuditHandler.gs",
-    "src/main/gosu/rateengine/rules/UnderwritingRuleEvaluator.gs"
+    "src/main/gosu/rateengine/rules/UnderwritingRuleEvaluator.gs",
+    "src/main/gosu/rateengine/db/handlers/VehicleSymbolFactorHandler.gs",
+    "src/main/gosu/rateengine/test/AutoRatingEngineTest.gs"
   ],
   "SourcePath": [
     "src/main/gosu",
@@ -18,6 +19,19 @@
     "C:/Program Files/Amazon Corretto/jdk1.8.0_512/src.zip"
   ],
   "RunConfigs": [
+    {
+      "$construct_type": "editor.run.ProgramRunConfig",
+      "_params": {
+        "$construct_type": "editor.run.ProgramRunConfigParameters",
+        "_name": "RunMe",
+        "_fqn": "scratch.RunMe",
+        "_vmArgs": null,
+        "_progArgs": null,
+        "_workingDir": null,
+        "_jre": null,
+        "_bJre": 0
+      }
+    },
     {
       "$construct_type": "editor.run.ProgramRunConfig",
       "_params": {
@@ -61,19 +75,6 @@
       "$construct_type": "editor.run.ProgramRunConfig",
       "_params": {
         "$construct_type": "editor.run.ProgramRunConfigParameters",
-        "_name": "RunMe",
-        "_fqn": "scratch.RunMe",
-        "_vmArgs": null,
-        "_progArgs": null,
-        "_workingDir": null,
-        "_jre": null,
-        "_bJre": 0
-      }
-    },
-    {
-      "$construct_type": "editor.run.ProgramRunConfig",
-      "_params": {
-        "$construct_type": "editor.run.ProgramRunConfigParameters",
         "_name": "AutoRatingEngineTest",
         "_fqn": "rateengine.test.AutoRatingEngineTest",
         "_vmArgs": null,
@@ -84,7 +85,7 @@
       }
     }
   ],
-  "MruRunConfig": "TestDB",
+  "MruRunConfig": "RunMe",
   "Settings": [
     {
       "$construct_type": "editor.settings.CompilerSettings",

@@ -7,7 +7,6 @@ uses rateengine.db.handlers.TerritoryBaseRateHandler
 uses rateengine.db.handlers.VehicleSymbolFactorHandler
 uses rateengine.db.handlers.ViolationFactorHandler
 uses rateengine.model.PolicyRiskProfile
-uses rateengine.rules.UnderwritingRuleEvaluator
 uses java.math.BigDecimal
 uses java.sql.Connection
 uses java.sql.DriverManager
@@ -44,64 +43,64 @@ class DatabaseManager {
   }
 
   public static function getConnection() : Connection {
-      var url = resolveConfig(PROP_DB_URL, ENV_DB_URL, DEFAULT_DB_URL)
-      var user = resolveConfig(PROP_DB_USER, ENV_DB_USER, DEFAULT_DB_USER)
-      var password = resolveConfig(PROP_DB_PASSWORD, ENV_DB_PASSWORD, null)
+    var url = resolveConfig(PROP_DB_URL, ENV_DB_URL, DEFAULT_DB_URL)
+    var user = resolveConfig(PROP_DB_USER, ENV_DB_USER, DEFAULT_DB_USER)
+    var password = resolveConfig(PROP_DB_PASSWORD, ENV_DB_PASSWORD, null)
 
-      if (password == null or password.trim().length == 0) {
-        throw new RuntimeException("Missing required database password: set ${ENV_DB_PASSWORD} or ${PROP_DB_PASSWORD}")
-      }
-
-      try {
-        Class.forName("org.postgresql.Driver")
-        var props = new Properties()
-        props.setProperty("user", user)
-        props.setProperty("password", password)
-        return DriverManager.getConnection(url, props)
-      } catch (e : ClassNotFoundException) {
-        throw new RuntimeException("PostgreSQL JDBC Driver not found on classpath", e)
-      } catch (e : SQLException) {
-        throw new RuntimeException("Failed to connect to PostgreSQL database at ${url}", e)
-      }
+    if (password == null or password.trim().length == 0) {
+      throw new RuntimeException("Missing required database password: set ${ENV_DB_PASSWORD} or${PROP_DB_PASSWORD}")
     }
 
-  public static function fetchSystemParameter(paramKey : String) : double {
+    try {
+      Class.forName("org.postgresql.Driver")
+      var props = new Properties()
+      props.setProperty("user", user)
+      props.setProperty("password", password)
+      return DriverManager.getConnection(url, props)
+    } catch (e : ClassNotFoundException) {
+      throw new RuntimeException("PostgreSQL JDBC Driver not found on classpath", e)
+    } catch (e : SQLException) {
+      throw new RuntimeException("Failed to connect to PostgreSQL database at ${url}", e)
+    }
+  }
+
+  public static function fetchSystemParameter(paramKey : String) : BigDecimal {
     return fetchSystemParameter(paramKey, new Date())
   }
 
-  public static function fetchSystemParameter(paramKey : String, ratingDate : Date) : double {
+  public static function fetchSystemParameter(paramKey : String, ratingDate : Date) : BigDecimal {
     return SystemParameterHandler.getParameter(paramKey, ratingDate)
   }
 
-  public static function fetchBaseLossCost(territoryCode : String, coverageType : String) : double {
+  public static function fetchBaseLossCost(territoryCode : String, coverageType : String) : BigDecimal {
     return fetchBaseLossCost(territoryCode, coverageType, new Date())
   }
 
-  public static function fetchBaseLossCost(territoryCode : String, coverageType : String, ratingDate : Date) : double {
+  public static function fetchBaseLossCost(territoryCode : String, coverageType : String, ratingDate : Date) : BigDecimal {
     return TerritoryBaseRateHandler.getBaseLossCost(territoryCode, coverageType, ratingDate)
   }
 
-  public static function fetchAgeFactor(age : int) : double {
+  public static function fetchAgeFactor(age : int) : BigDecimal {
     return fetchAgeFactor(age, new Date())
   }
 
-  public static function fetchAgeFactor(age : int, ratingDate : Date) : double {
+  public static function fetchAgeFactor(age : int, ratingDate : Date) : BigDecimal {
     return AgeFactorHandler.getAgeFactor(age, ratingDate)
   }
 
-  public static function fetchViolationSurcharge(violationType : String) : double {
+  public static function fetchViolationSurcharge(violationType : String) : BigDecimal {
     return fetchViolationSurcharge(violationType, new Date())
   }
 
-  public static function fetchViolationSurcharge(violationType : String, ratingDate : Date) : double {
+  public static function fetchViolationSurcharge(violationType : String, ratingDate : Date) : BigDecimal {
     return ViolationFactorHandler.getViolationSurcharge(violationType, ratingDate)
   }
 
-  public static function fetchVehicleSymbolFactor(symbol : int) : double {
+  public static function fetchVehicleSymbolFactor(symbol : int) : BigDecimal {
     return fetchVehicleSymbolFactor(symbol, new Date())
   }
 
-  public static function fetchVehicleSymbolFactor(symbol : int, ratingDate : Date) : double {
+  public static function fetchVehicleSymbolFactor(symbol : int, ratingDate : Date) : BigDecimal {
     return VehicleSymbolFactorHandler.getVehicleSymbolFactor(symbol, ratingDate)
   }
 

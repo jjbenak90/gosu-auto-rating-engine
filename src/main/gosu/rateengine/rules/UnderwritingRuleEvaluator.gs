@@ -15,13 +15,13 @@ class UnderwritingRuleEvaluator {
   private static final var HIGH_RISK_MAX_VIOLATIONS : int = 2
   private static final var MIN_INCIDENT_COUNT : int = 0
   private static final var MIN_VEHICLE_SYMBOL : int = 1
-  private static final var INITIAL_RISK_SCORE : double = 0.0
+  private static final var INITIAL_RISK_SCORE : BigDecimal = BigDecimal.ZERO
   private static final var UNDERAGE_SCORE_THRESHOLD : int = 25
-  private static final var UNDERAGE_SCORE_WEIGHT : double = 4.0
-  private static final var MAJOR_VIOLATION_SCORE_WEIGHT : double = 25.0
-  private static final var MINOR_VIOLATION_SCORE_WEIGHT : double = 10.0
-  private static final var ACCIDENT_SCORE_WEIGHT : double = 20.0
-  private static final var VEHICLE_SYMBOL_SCORE_WEIGHT : double = 1.5
+  private static final var UNDERAGE_SCORE_WEIGHT : BigDecimal = new BigDecimal("4.0")
+  private static final var MAJOR_VIOLATION_SCORE_WEIGHT : BigDecimal = new BigDecimal("25.0")
+  private static final var MINOR_VIOLATION_SCORE_WEIGHT : BigDecimal = new BigDecimal("10.0")
+  private static final var ACCIDENT_SCORE_WEIGHT : BigDecimal = new BigDecimal("20.0")
+  private static final var VEHICLE_SYMBOL_SCORE_WEIGHT : BigDecimal = new BigDecimal("1.5")
 
   public static final var TIER_PREFERRED : String = "TIER_1_PREFERRED"
   public static final var TIER_STANDARD : String = "TIER_2_STANDARD"
@@ -60,7 +60,7 @@ class UnderwritingRuleEvaluator {
     return TIER_STANDARD
   }
 
-  public static function evaluateDynamicModifier(profile : PolicyRiskProfile) : double {
+  public static function evaluateDynamicModifier(profile : PolicyRiskProfile) : BigDecimal {
     var tier = fetchUnderwritingTier(profile)
     if (tier == TIER_HIGH_RISK) {
       return DatabaseManager.fetchSystemParameter(SystemParameterHandler.PARAM_HIGH_RISK_SURCHARGE_MULTIPLIER)
@@ -77,21 +77,21 @@ class UnderwritingRuleEvaluator {
     if (modifierLogic != null) {
       return modifierLogic(profile)
     }
-    return BigDecimal.valueOf(evaluateDynamicModifier(profile))
+    return evaluateDynamicModifier(profile)
   }
 
-  public static function calculateActuarialRiskScore(profile : PolicyRiskProfile) : double {
+  public static function calculateActuarialRiskScore(profile : PolicyRiskProfile) : BigDecimal {
     if (profile == null) {
       return INITIAL_RISK_SCORE
     }
     var ageComponent = profile.DriverAge < UNDERAGE_SCORE_THRESHOLD
-        ? (UNDERAGE_SCORE_THRESHOLD - profile.DriverAge) * UNDERAGE_SCORE_WEIGHT
+        ? new BigDecimal(UNDERAGE_SCORE_THRESHOLD - profile.DriverAge).multiply(UNDERAGE_SCORE_WEIGHT)
         : INITIAL_RISK_SCORE
-    var violationComponent = (profile.MajorViolations * MAJOR_VIOLATION_SCORE_WEIGHT)
-        + (profile.MinorViolations * MINOR_VIOLATION_SCORE_WEIGHT)
-    var accidentComponent = profile.AtFaultAccidents * ACCIDENT_SCORE_WEIGHT
-    var symbolComponent = profile.VehicleSymbol * VEHICLE_SYMBOL_SCORE_WEIGHT
-    return ageComponent + violationComponent + accidentComponent + symbolComponent
+    var majorComponent = new BigDecimal(profile.MajorViolations).multiply(MAJOR_VIOLATION_SCORE_WEIGHT)
+    var minorComponent = new BigDecimal(profile.MinorViolations).multiply(MINOR_VIOLATION_SCORE_WEIGHT)
+    var accidentComponent = new BigDecimal(profile.AtFaultAccidents).multiply(ACCIDENT_SCORE_WEIGHT)
+    var symbolComponent = new BigDecimal(profile.VehicleSymbol).multiply(VEHICLE_SYMBOL_SCORE_WEIGHT)
+    return ageComponent.add(majorComponent).add(minorComponent).add(accidentComponent).add(symbolComponent)
   }
 
   public static function isValidProfile(profile : PolicyRiskProfile) : boolean {

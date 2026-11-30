@@ -30,19 +30,19 @@ class AutoRatingEngineTest {
   private static final var MULTI_VIOLATION_MAJOR_COUNT : int = 1
   private static final var YOUTHFUL_ACCIDENT_COUNT : int = 1
 
-  private static final var EXPECTED_STANDARD_PREMIUM : double = 1340.0
-  private static final var EXPECTED_FALLBACK_PREMIUM : double = 990.0
-  private static final var EXPECTED_SENIOR_PREMIUM : double = 879.75
-  private static final var EXPECTED_MULTI_VIOLATION_PREMIUM : double = 2985.0
-  private static final var EXPECTED_YOUTHFUL_HIGH_RISK_PREMIUM : double = 3108.75
-  private static final var EXPECTED_PRE_REVISION_PREMIUM : double = 1270.00
-  private static final var EXPECTED_POST_REVISION_PREMIUM : double = 1340.00
-  private static final var EXPECTED_COMPREHENSIVE_68123 : double = 180.0
-  private static final var EXPECTED_FALLBACK_BASE_RATE : double = 300.0
+  private static final var EXPECTED_STANDARD_PREMIUM : BigDecimal = new BigDecimal("1340.00")
+  private static final var EXPECTED_FALLBACK_PREMIUM : BigDecimal = new BigDecimal("990.00")
+  private static final var EXPECTED_SENIOR_PREMIUM : BigDecimal = new BigDecimal("879.75")
+  private static final var EXPECTED_MULTI_VIOLATION_PREMIUM : BigDecimal = new BigDecimal("2985.00")
+  private static final var EXPECTED_YOUTHFUL_HIGH_RISK_PREMIUM : BigDecimal = new BigDecimal("3108.75")
+  private static final var EXPECTED_PRE_REVISION_PREMIUM : BigDecimal = new BigDecimal("1270.00")
+  private static final var EXPECTED_POST_REVISION_PREMIUM : BigDecimal = new BigDecimal("1340.00")
+  private static final var EXPECTED_COMPREHENSIVE_68123 : BigDecimal = new BigDecimal("180.00")
+  private static final var EXPECTED_FALLBACK_BASE_RATE : BigDecimal = new BigDecimal("300.00")
   private static final var EXPECTED_WORKSHEET_STEPS : int = 6
   private static final var EXPECTED_WORKSHEET_COLLISION_TOTAL : BigDecimal = new BigDecimal("400.00")
   private static final var WORKSHEET_TOLERANCE : BigDecimal = new BigDecimal("0.01")
-  private static final var EXPECTED_CUSTOM_BLOCK_FACTOR : String = "1.1500"
+  private static final var EXPECTED_CUSTOM_BLOCK_FACTOR : BigDecimal = new BigDecimal("1.1500")
 
   private static final var STEP_COLLISION_BASE : String = "COLLISION_BASE"
   private static final var PARAM_HIGH_RISK_MULTIPLIER : String = "HIGH_RISK_SURCHARGE_MULTIPLIER"
@@ -50,7 +50,7 @@ class AutoRatingEngineTest {
   private static final var TIER_STANDARD : String = "TIER_2_STANDARD"
   private static final var TIER_HIGH_RISK : String = "TIER_3_HIGH_RISK"
 
-  private static final var PREMIUM_TOLERANCE : double = 0.01
+  private static final var PREMIUM_TOLERANCE : BigDecimal = new BigDecimal("0.01")
   private static final var FACTOR_SCALE : int = 4
   private static final var FACTOR_TOLERANCE : BigDecimal = new BigDecimal("0.001")
 
@@ -142,7 +142,7 @@ class AutoRatingEngineTest {
     print("- testStandardPolicyRating")
     var profile = createBaselineProfile()
     var premium = ProductionAutoRatingEngine.calculatePolicyPremium(profile)
-    if (Math.abs(premium - EXPECTED_STANDARD_PREMIUM) > PREMIUM_TOLERANCE) {
+    if (premium.subtract(EXPECTED_STANDARD_PREMIUM).abs().compareTo(PREMIUM_TOLERANCE) > 0) {
       throw new RuntimeException("testStandardPolicyRating failed: expected ${EXPECTED_STANDARD_PREMIUM}, got ${premium}")
     }
     print("[PASS] testStandardPolicyRating")
@@ -154,7 +154,7 @@ class AutoRatingEngineTest {
     var profile = createBaselineProfile()
     profile.TerritoryCode = FALLBACK_TERRITORY_CODE
     var premium = ProductionAutoRatingEngine.calculatePolicyPremium(profile)
-    if (Math.abs(premium - EXPECTED_FALLBACK_PREMIUM) > PREMIUM_TOLERANCE) {
+    if (premium.subtract(EXPECTED_FALLBACK_PREMIUM).abs().compareTo(PREMIUM_TOLERANCE) > 0) {
       throw new RuntimeException("testTerritoryFallbackLookup failed: expected ${EXPECTED_FALLBACK_PREMIUM}, got ${premium}")
     }
     print("[PASS] testTerritoryFallbackLookup (premium=${premium})")
@@ -167,7 +167,7 @@ class AutoRatingEngineTest {
     profile.MajorViolations = MULTI_VIOLATION_MAJOR_COUNT
     profile.MinorViolations = MULTI_VIOLATION_MINOR_COUNT
     var premium = ProductionAutoRatingEngine.calculatePolicyPremium(profile)
-    if (Math.abs(premium - EXPECTED_MULTI_VIOLATION_PREMIUM) > PREMIUM_TOLERANCE) {
+    if (premium.subtract(EXPECTED_MULTI_VIOLATION_PREMIUM).abs().compareTo(PREMIUM_TOLERANCE) > 0) {
       throw new RuntimeException("testMultipleMvrViolations failed: expected ${EXPECTED_MULTI_VIOLATION_PREMIUM}, got ${premium}")
     }
     print("[PASS] testMultipleMvrViolations (premium=${premium})")
@@ -197,10 +197,9 @@ class AutoRatingEngineTest {
   public static function testBlockCustomModifiers() {
     print("- testBlockCustomModifiers")
     var profile = createBaselineProfile()
-    var expectedFactor : BigDecimal = new BigDecimal(EXPECTED_CUSTOM_BLOCK_FACTOR)
-    var factor : BigDecimal = SurchargeEvaluator.evaluateDynamicSurcharge(profile, \ p -> expectedFactor as double)
-    if (factor.subtract(expectedFactor).abs().compareTo(FACTOR_TOLERANCE) > 0) {
-      throw new RuntimeException("testBlockCustomModifiers failed: expected ${expectedFactor}, got ${factor}")
+    var factor : BigDecimal = SurchargeEvaluator.evaluateDynamicSurcharge(profile, \ p -> EXPECTED_CUSTOM_BLOCK_FACTOR)
+    if (factor.subtract(EXPECTED_CUSTOM_BLOCK_FACTOR).abs().compareTo(FACTOR_TOLERANCE) > 0) {
+      throw new RuntimeException("testBlockCustomModifiers failed: expected ${EXPECTED_CUSTOM_BLOCK_FACTOR}, got ${factor}")
     }
     print("[PASS] testBlockCustomModifiers (factor=${factor})")
     print("  SUCCESS ")
@@ -211,10 +210,10 @@ class AutoRatingEngineTest {
     var profile = createBaselineProfile()
     profile.MajorViolations = MULTI_VIOLATION_MAJOR_COUNT
 
-    var expectedMultiplier : double = DatabaseManager.fetchSystemParameter(PARAM_HIGH_RISK_MULTIPLIER, new Date())
+    var expectedMultiplier : BigDecimal = DatabaseManager.fetchSystemParameter(PARAM_HIGH_RISK_MULTIPLIER, new Date())
     var blockRule = SurchargeEvaluator.getDefaultSurchargeBlock()
     var factor : BigDecimal = SurchargeEvaluator.evaluateDynamicSurcharge(profile, blockRule)
-    var expectedBd : BigDecimal = BigDecimal.valueOf(expectedMultiplier).setScale(FACTOR_SCALE, RoundingMode.HALF_UP)
+    var expectedBd : BigDecimal = expectedMultiplier.setScale(FACTOR_SCALE, RoundingMode.HALF_UP)
 
     if (factor.subtract(expectedBd).abs().compareTo(FACTOR_TOLERANCE) > 0) {
       throw new RuntimeException("testEnhancementsAndBlocks failed: expected ${expectedMultiplier} surcharge factor, got ${factor}")
@@ -230,7 +229,7 @@ class AutoRatingEngineTest {
     profile.MajorViolations = MULTI_VIOLATION_MAJOR_COUNT
     profile.AtFaultAccidents = YOUTHFUL_ACCIDENT_COUNT
     var premium = ProductionAutoRatingEngine.calculatePolicyPremium(profile)
-    if (Math.abs(premium - EXPECTED_YOUTHFUL_HIGH_RISK_PREMIUM) > PREMIUM_TOLERANCE) {
+    if (premium.subtract(EXPECTED_YOUTHFUL_HIGH_RISK_PREMIUM).abs().compareTo(PREMIUM_TOLERANCE) > 0) {
       throw new RuntimeException("testYouthfulHighRiskDriver failed: expected ${EXPECTED_YOUTHFUL_HIGH_RISK_PREMIUM}, got ${premium}")
     }
     print("[PASS] testYouthfulHighRiskDriver (premium=${premium})")
@@ -244,7 +243,7 @@ class AutoRatingEngineTest {
     profile.VehicleSymbol = SENIOR_VEHICLE_SYMBOL
     profile.MinorViolations = ZERO_INCIDENTS
     var premium = ProductionAutoRatingEngine.calculatePolicyPremium(profile)
-    if (Math.abs(premium - EXPECTED_SENIOR_PREMIUM) > PREMIUM_TOLERANCE) {
+    if (premium.subtract(EXPECTED_SENIOR_PREMIUM).abs().compareTo(PREMIUM_TOLERANCE) > 0) {
       throw new RuntimeException("testSeniorDriverDiscount failed: expected ${EXPECTED_SENIOR_PREMIUM}, got ${premium}")
     }
     print("[PASS] testSeniorDriverDiscount (premium=${premium})")
@@ -259,9 +258,9 @@ class AutoRatingEngineTest {
     var priorPremium = ProductionAutoRatingEngine.calculatePolicyPremium(createBaselineProfile(), priorDate)
     var postPremium = ProductionAutoRatingEngine.calculatePolicyPremium(createBaselineProfile(), postDate)
 
-    if (Math.abs(priorPremium - EXPECTED_PRE_REVISION_PREMIUM) > PREMIUM_TOLERANCE
-        or Math.abs(postPremium - EXPECTED_POST_REVISION_PREMIUM) > PREMIUM_TOLERANCE
-        or Math.abs(priorPremium - postPremium) <= PREMIUM_TOLERANCE) {
+    if (priorPremium.subtract(EXPECTED_PRE_REVISION_PREMIUM).abs().compareTo(PREMIUM_TOLERANCE) > 0
+        or postPremium.subtract(EXPECTED_POST_REVISION_PREMIUM).abs().compareTo(PREMIUM_TOLERANCE) > 0
+        or priorPremium.subtract(postPremium).abs().compareTo(PREMIUM_TOLERANCE) <= 0) {
       throw new RuntimeException("testEffectiveDatedRateRevision failed: expected distinct premiums for ${priorDate} (${priorPremium}) vs ${postDate} (${postPremium})")
     }
 
@@ -304,12 +303,12 @@ class AutoRatingEngineTest {
     print("- testComprehensiveAndDefaultParameterFallback")
 
     var compRate = DatabaseManager.fetchBaseLossCost(STANDARD_TERRITORY_CODE, COMPREHENSIVE_COVERAGE)
-    if (Math.abs(compRate - EXPECTED_COMPREHENSIVE_68123) > PREMIUM_TOLERANCE) {
+    if (compRate.subtract(EXPECTED_COMPREHENSIVE_68123).abs().compareTo(PREMIUM_TOLERANCE) > 0) {
       throw new RuntimeException("testComprehensiveAndDefaultParameterFallback failed: expected ${EXPECTED_COMPREHENSIVE_68123}, got ${compRate}")
     }
 
     var fallbackBase = DatabaseManager.fetchBaseLossCost(FALLBACK_TERRITORY_CODE, COMPREHENSIVE_COVERAGE)
-    if (Math.abs(fallbackBase - EXPECTED_FALLBACK_BASE_RATE) > PREMIUM_TOLERANCE) {
+    if (fallbackBase.subtract(EXPECTED_FALLBACK_BASE_RATE).abs().compareTo(PREMIUM_TOLERANCE) > 0) {
       throw new RuntimeException("testComprehensiveAndDefaultParameterFallback failed: expected ${EXPECTED_FALLBACK_BASE_RATE}, got ${fallbackBase}")
     }
 

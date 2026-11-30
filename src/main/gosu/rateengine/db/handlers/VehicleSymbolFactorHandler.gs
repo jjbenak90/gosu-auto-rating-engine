@@ -1,6 +1,7 @@
 package rateengine.db.handlers
 
 uses rateengine.db.DatabaseManager
+uses java.math.BigDecimal
 uses java.sql.Connection
 uses java.sql.PreparedStatement
 uses java.sql.ResultSet
@@ -8,17 +9,17 @@ uses java.util.Date
 
 class VehicleSymbolFactorHandler {
 
-  private static final var DEFAULT_UNIT_FACTOR : double = 1.0
+  private static final var DEFAULT_UNIT_FACTOR : BigDecimal = BigDecimal.ONE
 
   private static final var SQL_SYMBOL_INDEX : int = 1
   private static final var SQL_SYMBOL_DATE_START_INDEX : int = 2
   private static final var SQL_SYMBOL_DATE_END_INDEX : int = 3
 
-  public static function getVehicleSymbolFactor(symbol : int) : double {
+  public static function getVehicleSymbolFactor(symbol : int) : BigDecimal {
     return getVehicleSymbolFactor(symbol, new Date())
   }
 
-  public static function getVehicleSymbolFactor(symbol : int, ratingDate : Date) : double {
+  public static function getVehicleSymbolFactor(symbol : int, ratingDate : Date) : BigDecimal {
     var effectiveDate = ratingDate != null ? ratingDate : new Date()
     var conn : Connection = null
     var stmt : PreparedStatement = null
@@ -39,7 +40,8 @@ class VehicleSymbolFactorHandler {
       stmt.setDate(SQL_SYMBOL_DATE_END_INDEX, sqlDate)
       rs = stmt.executeQuery()
       if (rs.next()) {
-        factor = rs.getDouble("factor")
+        var bd = rs.getBigDecimal("factor")
+        factor = bd != null ? bd : SystemParameterHandler.getParameter(SystemParameterHandler.PARAM_DEFAULT_FACTOR, effectiveDate)
       } else {
         factor = SystemParameterHandler.getParameter(SystemParameterHandler.PARAM_DEFAULT_FACTOR, effectiveDate)
       }

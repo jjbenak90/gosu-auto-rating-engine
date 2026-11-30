@@ -21,7 +21,7 @@ enhancement PolicyRiskProfileEnhancement : PolicyRiskProfile {
     return UnderwritingRuleEvaluator.evaluateDynamicModifier(this, modifierLogic)
   }
 
-  property get ActuarialRiskScore() : double {
+  property get ActuarialRiskScore() : BigDecimal {
     return UnderwritingRuleEvaluator.calculateActuarialRiskScore(this)
   }
 
