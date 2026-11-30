@@ -5,7 +5,6 @@ uses rateengine.ProductionAutoRatingEngine
 uses rateengine.model.PolicyRiskProfile
 uses rateengine.model.RatingWorksheet
 uses rateengine.rules.SurchargeEvaluator
-uses rateengine.rules.UnderwritingRuleEvaluator
 uses java.math.BigDecimal
 uses java.math.RoundingMode
 uses java.sql.Timestamp
@@ -16,9 +15,13 @@ class AutoRatingEngineTest {
 
   private static final var STANDARD_TERRITORY_CODE : String = "68123"
   private static final var FALLBACK_TERRITORY_CODE : String = "99999"
+  private static final var INVALID_TERRITORY_CODE : String = ""
+  private static final var COMPREHENSIVE_COVERAGE : String = "COMPREHENSIVE"
+
   private static final var BASELINE_DRIVER_AGE : int = 24
   private static final var SENIOR_DRIVER_AGE : int = 72
   private static final var YOUTHFUL_DRIVER_AGE : int = 19
+  private static final var INVALID_DRIVER_AGE : int = 15
   private static final var BASELINE_VEHICLE_SYMBOL : int = 12
   private static final var SENIOR_VEHICLE_SYMBOL : int = 8
   private static final var BASELINE_MINOR_VIOLATIONS : int = 1
@@ -34,6 +37,8 @@ class AutoRatingEngineTest {
   private static final var EXPECTED_YOUTHFUL_HIGH_RISK_PREMIUM : double = 3108.75
   private static final var EXPECTED_PRE_REVISION_PREMIUM : double = 1270.00
   private static final var EXPECTED_POST_REVISION_PREMIUM : double = 1340.00
+  private static final var EXPECTED_COMPREHENSIVE_68123 : double = 180.0
+  private static final var EXPECTED_FALLBACK_BASE_RATE : double = 300.0
   private static final var EXPECTED_WORKSHEET_STEPS : int = 6
   private static final var EXPECTED_WORKSHEET_COLLISION_TOTAL : BigDecimal = new BigDecimal("400.00")
   private static final var WORKSHEET_TOLERANCE : BigDecimal = new BigDecimal("0.01")
@@ -41,7 +46,9 @@ class AutoRatingEngineTest {
 
   private static final var STEP_COLLISION_BASE : String = "COLLISION_BASE"
   private static final var PARAM_HIGH_RISK_MULTIPLIER : String = "HIGH_RISK_SURCHARGE_MULTIPLIER"
+  private static final var TIER_PREFERRED : String = "TIER_1_PREFERRED"
   private static final var TIER_STANDARD : String = "TIER_2_STANDARD"
+  private static final var TIER_HIGH_RISK : String = "TIER_3_HIGH_RISK"
 
   private static final var PREMIUM_TOLERANCE : double = 0.01
   private static final var FACTOR_SCALE : int = 4
@@ -66,6 +73,7 @@ class AutoRatingEngineTest {
     var runStart = new Timestamp(System.currentTimeMillis() - RUN_BUFFER_MILLIS)
     try {
       testEnhancementPropertiesAndTiers()
+      testUnderwritingTierClassification()
       testBlockCustomModifiers()
       testYouthfulHighRiskDriver()
       testTerritoryFallbackLookup()
@@ -75,6 +83,9 @@ class AutoRatingEngineTest {
       testEffectiveDatedRateRevision()
       testEnhancementsAndBlocks()
       testRatingWorksheetAuditTrace()
+      testInvalidProfileRejected()
+      testComprehensiveAndDefaultParameterFallback()
+      testCleanupAuditLogNullAndEmptyPremiums()
     } finally {
       var runEnd = new Timestamp(System.currentTimeMillis() + RUN_BUFFER_MILLIS)
       DatabaseManager.cleanupQuoteAuditLog(runStart, runEnd, TEST_AUDIT_PREMIUMS)
@@ -99,11 +110,31 @@ class AutoRatingEngineTest {
   public static function testEnhancementPropertiesAndTiers() {
     print("- testEnhancementPropertiesAndTiers")
     var profile = createBaselineProfile()
-    var tier = UnderwritingRuleEvaluator.fetchUnderwritingTier(profile)
+    var tier = profile.UnderwritingTier
     if (tier != TIER_STANDARD) {
       throw new RuntimeException("testEnhancementPropertiesAndTiers failed: expected ${TIER_STANDARD}, got ${tier}")
     }
     print("[PASS] testEnhancementPropertiesAndTiers (tier=${tier})")
+    print("  SUCCESS ")
+  }
+
+  public static function testUnderwritingTierClassification() {
+    print("- testUnderwritingTierClassification")
+
+    var preferredProfile = createBaselineProfile()
+    preferredProfile.DriverAge = SENIOR_DRIVER_AGE
+    preferredProfile.MinorViolations = ZERO_INCIDENTS
+    if (preferredProfile.UnderwritingTier != TIER_PREFERRED) {
+      throw new RuntimeException("testUnderwritingTierClassification failed: expected ${TIER_PREFERRED}, got ${preferredProfile.UnderwritingTier}")
+    }
+
+    var highRiskProfile = createBaselineProfile()
+    highRiskProfile.MajorViolations = MULTI_VIOLATION_MAJOR_COUNT
+    if (highRiskProfile.UnderwritingTier != TIER_HIGH_RISK) {
+      throw new RuntimeException("testUnderwritingTierClassification failed: expected ${TIER_HIGH_RISK}, got ${highRiskProfile.UnderwritingTier}")
+    }
+
+    print("[PASS] testUnderwritingTierClassification")
     print("  SUCCESS ")
   }
 
@@ -174,7 +205,7 @@ class AutoRatingEngineTest {
     print("[PASS] testBlockCustomModifiers (factor=${factor})")
     print("  SUCCESS ")
   }
-  
+
   public static function testEnhancementsAndBlocks() {
     print("- testEnhancementsAndBlocks")
     var profile = createBaselineProfile()
@@ -235,6 +266,63 @@ class AutoRatingEngineTest {
     }
 
     print("[PASS] testEffectiveDatedRateRevision (prior=${priorPremium}, post=${postPremium})")
+    print("  SUCCESS ")
+  }
+
+  public static function testInvalidProfileRejected() {
+    print("- testInvalidProfileRejected")
+
+    var invalidAgeProfile = createBaselineProfile()
+    invalidAgeProfile.DriverAge = INVALID_DRIVER_AGE
+    var threwForAge = false
+    try {
+      ProductionAutoRatingEngine.ratePolicy(invalidAgeProfile)
+    } catch (e : RuntimeException) {
+      threwForAge = true
+    }
+    if (not threwForAge) {
+      throw new RuntimeException("testInvalidProfileRejected failed: expected exception for driver age ${INVALID_DRIVER_AGE}")
+    }
+
+    var invalidTerritoryProfile = createBaselineProfile()
+    invalidTerritoryProfile.TerritoryCode = INVALID_TERRITORY_CODE
+    var threwForTerritory = false
+    try {
+      ProductionAutoRatingEngine.ratePolicy(invalidTerritoryProfile)
+    } catch (e : RuntimeException) {
+      threwForTerritory = true
+    }
+    if (not threwForTerritory) {
+      throw new RuntimeException("testInvalidProfileRejected failed: expected exception for blank territory code")
+    }
+
+    print("[PASS] testInvalidProfileRejected")
+    print("  SUCCESS ")
+  }
+
+  public static function testComprehensiveAndDefaultParameterFallback() {
+    print("- testComprehensiveAndDefaultParameterFallback")
+
+    var compRate = DatabaseManager.fetchBaseLossCost(STANDARD_TERRITORY_CODE, COMPREHENSIVE_COVERAGE)
+    if (Math.abs(compRate - EXPECTED_COMPREHENSIVE_68123) > PREMIUM_TOLERANCE) {
+      throw new RuntimeException("testComprehensiveAndDefaultParameterFallback failed: expected ${EXPECTED_COMPREHENSIVE_68123}, got ${compRate}")
+    }
+
+    var fallbackBase = DatabaseManager.fetchBaseLossCost(FALLBACK_TERRITORY_CODE, COMPREHENSIVE_COVERAGE)
+    if (Math.abs(fallbackBase - EXPECTED_FALLBACK_BASE_RATE) > PREMIUM_TOLERANCE) {
+      throw new RuntimeException("testComprehensiveAndDefaultParameterFallback failed: expected ${EXPECTED_FALLBACK_BASE_RATE}, got ${fallbackBase}")
+    }
+
+    print("[PASS] testComprehensiveAndDefaultParameterFallback")
+    print("  SUCCESS ")
+  }
+
+  public static function testCleanupAuditLogNullAndEmptyPremiums() {
+    print("- testCleanupAuditLogNullAndEmptyPremiums")
+    var now = new Timestamp(System.currentTimeMillis())
+    DatabaseManager.cleanupQuoteAuditLog(now, now, null)
+    DatabaseManager.cleanupQuoteAuditLog(now, now, new BigDecimal[] {})
+    print("[PASS] testCleanupAuditLogNullAndEmptyPremiums")
     print("  SUCCESS ")
   }
 
