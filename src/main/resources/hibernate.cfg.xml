@@ -4,10 +4,17 @@
         "http://www.hibernate.org/dtd/hibernate-configuration-3.0.dtd">
 <hibernate-configuration>
     <session-factory>
+        <!-- JDBC connection properties are applied programmatically in HibernateSessionManager -->
         <property name="hibernate.dialect">org.hibernate.dialect.PostgreSQL10Dialect</property>
-        <property name="hibernate.connection.driver_class">org.postgresql.Driver</property>
         <property name="hibernate.show_sql">false</property>
-        <property name="hibernate.format_sql">true</property>
+        <property name="hibernate.format_sql">false</property>
         <property name="hibernate.current_session_context_class">thread</property>
+
+        <!-- Built-in connection pool settings -->
+        <property name="hibernate.connection.pool_size">20</property>
+
+        <!-- Registered Hibernate entities -->
+        <mapping class="rateengine.db.hibernate.QuoteAuditLogEntity"/>
+        <mapping class="rateengine.db.hibernate.SystemParameterEntity"/>
     </session-factory>
 </hibernate-configuration>
