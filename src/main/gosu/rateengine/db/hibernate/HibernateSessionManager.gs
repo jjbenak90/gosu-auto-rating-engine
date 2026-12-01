@@ -54,6 +54,7 @@ class HibernateSessionManager {
           cfg.addAnnotatedClass(QuoteAuditLogEntity)
           cfg.addAnnotatedClass(SystemParameterEntity)
           cfg.addAnnotatedClass(TerritoryBaseRateEntity)
+          cfg.addAnnotatedClass(AgeFactorEntity)
 
           var registry = new StandardServiceRegistryBuilder()
               .applySettings(cfg.getProperties())

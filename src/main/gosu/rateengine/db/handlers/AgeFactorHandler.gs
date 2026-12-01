@@ -1,56 +1,88 @@
 package rateengine.db.handlers
 
-uses rateengine.db.DatabaseManager
+uses rateengine.db.hibernate.HibernateSessionManager
+uses rateengine.db.hibernate.AgeFactorEntity
+uses org.hibernate.Session
+uses org.hibernate.Transaction
 uses java.math.BigDecimal
-uses java.sql.Connection
-uses java.sql.PreparedStatement
-uses java.sql.ResultSet
-uses java.util.Date
+uses java.sql.Date
+uses java.util.ArrayList
+uses javax.persistence.criteria.Expression
+uses javax.persistence.criteria.Order
+uses javax.persistence.criteria.Predicate
 
 class AgeFactorHandler {
 
   private static final var DEFAULT_UNIT_FACTOR : BigDecimal = BigDecimal.ONE
 
-  private static final var SQL_AGE_MIN_INDEX : int = 1
-  private static final var SQL_AGE_MAX_INDEX : int = 2
-  private static final var SQL_AGE_DATE_START_INDEX : int = 3
-  private static final var SQL_AGE_DATE_END_INDEX : int = 4
-
   public static function getAgeFactor(age : int) : BigDecimal {
-    return getAgeFactor(age, new Date())
+    return getAgeFactor(age, new java.util.Date())
   }
 
-  public static function getAgeFactor(age : int, ratingDate : Date) : BigDecimal {
-    var effectiveDate = ratingDate != null ? ratingDate : new Date()
-    var conn : Connection = null
-    var stmt : PreparedStatement = null
-    var rs : ResultSet = null
+  public static function getAgeFactor(age : int, ratingDate : java.util.Date) : BigDecimal {
+    var effectiveDate = ratingDate != null ? ratingDate : new java.util.Date()
+    var session : Session = null
+    var tx : Transaction = null
     var factor = DEFAULT_UNIT_FACTOR
 
     try {
-      conn = DatabaseManager.getConnection()
-      var sql = "SELECT factor FROM age_factors " +
-          "WHERE min_age <= ? AND max_age >= ? " +
-          "AND effective_date <= ? " +
-          "AND (expiration_date IS NULL OR ? < expiration_date) " +
-          "ORDER BY effective_date DESC LIMIT 1"
-      stmt = conn.prepareStatement(sql)
-      stmt.setInt(SQL_AGE_MIN_INDEX, age)
-      stmt.setInt(SQL_AGE_MAX_INDEX, age)
-      var sqlDate = new java.sql.Date(effectiveDate.Time)
-      stmt.setDate(SQL_AGE_DATE_START_INDEX, sqlDate)
-      stmt.setDate(SQL_AGE_DATE_END_INDEX, sqlDate)
-      rs = stmt.executeQuery()
-      if (rs.next()) {
-        var bd = rs.getBigDecimal("factor")
-        factor = bd != null ? bd : SystemParameterHandler.getParameter(SystemParameterHandler.PARAM_DEFAULT_FACTOR, effectiveDate)
+      var sqlDate = new Date(effectiveDate.Time)
+
+      session = HibernateSessionManager.openSession()
+      session.setDefaultReadOnly(true)
+      tx = session.beginTransaction()
+
+      var cb = session.getCriteriaBuilder()
+      var cq = cb.createQuery(BigDecimal)
+      var root = cq.from(AgeFactorEntity)
+
+      var minAgeExpr = root.get("minAge") as Expression<Integer>
+      var maxAgeExpr = root.get("maxAge") as Expression<Integer>
+      var factorExpr = root.get("factor") as Expression<BigDecimal>
+      var effectiveDateExpr = root.get("effectiveDate") as Expression<Date>
+      var expirationDateExpr = root.get("expirationDate") as Expression<Date>
+
+      var predicates = new ArrayList<Predicate>()
+      predicates.add(cb.lessThanOrEqualTo(minAgeExpr, age))
+      predicates.add(cb.greaterThanOrEqualTo(maxAgeExpr, age))
+      predicates.add(cb.lessThanOrEqualTo(effectiveDateExpr, sqlDate))
+      predicates.add(
+          cb.or(
+              cb.isNull(expirationDateExpr),
+              cb.greaterThan(expirationDateExpr, sqlDate)
+          )
+      )
+
+      var orders = new Order[] { cb.desc(effectiveDateExpr) }
+
+      cq.select(factorExpr)
+        .where(predicates.toArray(new Predicate[predicates.size()]))
+        .orderBy(orders)
+
+      var query = session.createQuery(cq)
+      query.setMaxResults(1)
+
+      var results = query.getResultList()
+      tx.commit()
+
+      if (results != null and not results.Empty and results.get(0) != null) {
+        factor = results.get(0)
       } else {
         factor = SystemParameterHandler.getParameter(SystemParameterHandler.PARAM_DEFAULT_FACTOR, effectiveDate)
       }
     } catch (e : Exception) {
+      if (tx != null and tx.isActive()) {
+        try {
+          tx.rollback()
+        } catch (rbEx : Exception) {}
+      }
       print("[DB ERROR] Failed to fetch age factor for age ${age} on${effectiveDate}: " + e.getMessage())
     } finally {
-      DatabaseManager.closeQuietly(rs, stmt, conn)
+      if (session != null and session.isOpen()) {
+        try {
+          session.close()
+        } catch (cEx : Exception) {}
+      }
     }
 
     return factor

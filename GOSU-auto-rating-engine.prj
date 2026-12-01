@@ -2,9 +2,11 @@
   "Title": "Gosu Experiment",
   "Version": 2,
   "Name": "GOSU-auto-rating-engine",
-  "ActiveTab": "src/main/gosu/rateengine/db/handlers/TerritoryBaseRateHandler.gs",
+  "ActiveTab": "src/main/gosu/rateengine/db/handlers/AgeFactorHandler.gs",
   "Tabs": [
-    "src/main/gosu/rateengine/db/handlers/TerritoryBaseRateHandler.gs"
+    "src/main/gosu/rateengine/db/handlers/TerritoryBaseRateHandler.gs",
+    "src/main/gosu/rateengine/db/hibernate/AgeFactorEntity.gs",
+    "src/main/gosu/rateengine/db/handlers/AgeFactorHandler.gs"
   ],
   "SourcePath": [
     "src/main/gosu",
