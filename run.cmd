@@ -72,7 +72,7 @@ if "%PG_JAR%"=="" (
   exit /b 1
 )
 
-set "CP=%SCRIPT_DIR%\src\main\gosu;%GOSU_HOME%\lib\*;%PG_JAR%%TOOLS_JAR%"
+set "CP=%SCRIPT_DIR%\src\main\gosu;%SCRIPT_DIR%\src\main\resources;%SCRIPT_DIR%\lib\*;%GOSU_HOME%\lib\*;%PG_JAR%%TOOLS_JAR%"
 
 if /I "%~1"=="" goto :run_tests
 if /I "%~1"=="test" (
