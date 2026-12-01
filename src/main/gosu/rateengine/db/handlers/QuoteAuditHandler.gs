@@ -8,6 +8,8 @@ uses org.hibernate.Transaction
 uses java.math.BigDecimal
 uses java.sql.Timestamp
 uses java.util.ArrayList
+uses javax.persistence.criteria.Expression
+uses javax.persistence.criteria.Predicate
 
 class QuoteAuditHandler {
 
@@ -63,26 +65,35 @@ class QuoteAuditHandler {
       session = HibernateSessionManager.openSession()
       tx = session.beginTransaction()
 
+      var cb = session.getCriteriaBuilder()
+      var cd = cb.createCriteriaDelete(QuoteAuditLogEntity)
+      var root = cd.from(QuoteAuditLogEntity)
+
+      var territoryExpr = root.get("territoryCode") as Expression<String>
+      var createdAtExpr = root.get("createdAt") as Expression<Timestamp>
+      var finalPremiumExpr = root.get("finalPremium") as Expression<BigDecimal>
+
+      var fallbackPredicate = cb.equal(territoryExpr, CLEANUP_FALLBACK_TERRITORY)
+      var wherePredicate : Predicate = fallbackPredicate
+
       var hasPremiums = testPremiums != null and testPremiums.length > 0
-      var hql = "DELETE FROM QuoteAuditLogEntity q WHERE q.territoryCode = :fallbackTerritory"
-      if (hasPremiums) {
-        hql = hql + " OR (q.createdAt >= :runStart AND q.createdAt <= :runEnd AND q.finalPremium IN (:premiums))"
-      }
-
-      var query = session.createQuery(hql)
-      query.setParameter("fallbackTerritory", CLEANUP_FALLBACK_TERRITORY)
-
       if (hasPremiums) {
         var premiumList = new ArrayList<BigDecimal>()
         for (i in 0..|testPremiums.length) {
           premiumList.add(testPremiums[i])
         }
-        query.setParameter("runStart", testRunStart)
-        query.setParameter("runEnd", testRunEnd)
-        query.setParameterList("premiums", premiumList)
+
+        var startPred = cb.greaterThanOrEqualTo(createdAtExpr, testRunStart)
+        var endPred = cb.lessThanOrEqualTo(createdAtExpr, testRunEnd)
+        var inPred = finalPremiumExpr.in(premiumList)
+
+        var windowAndPremiums = cb.and(cb.and(startPred, endPred), inPred)
+        wherePredicate = cb.or(fallbackPredicate, windowAndPremiums)
       }
 
-      var deletedCount = query.executeUpdate()
+      cd.where(wherePredicate)
+
+      var deletedCount = session.createQuery(cd).executeUpdate()
       tx.commit()
       print("[DB] Cleaned up ${deletedCount} test row(s) from quote_audit_log.")
     } catch (e : Exception) {

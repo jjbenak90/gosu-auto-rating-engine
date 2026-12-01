@@ -2,7 +2,7 @@
   "Title": "Gosu Experiment",
   "Version": 2,
   "Name": "GOSU-auto-rating-engine",
-  "ActiveTab": "src/main/gosu/rateengine/db/handlers/SystemParameterHandler.gs",
+  "ActiveTab": "src/main/gosu/rateengine/db/handlers/QuoteAuditHandler.gs",
   "Tabs": [
     "src/main/gosu/rateengine/db/hibernate/SystemParameterEntity.gs",
     "src/main/gosu/rateengine/db/handlers/SystemParameterHandler.gs",
