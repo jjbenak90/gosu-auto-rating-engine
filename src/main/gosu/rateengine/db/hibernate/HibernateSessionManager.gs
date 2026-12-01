@@ -53,6 +53,7 @@ class HibernateSessionManager {
           cfg.setProperty("hibernate.connection.password", dbPass)
           cfg.addAnnotatedClass(QuoteAuditLogEntity)
           cfg.addAnnotatedClass(SystemParameterEntity)
+          cfg.addAnnotatedClass(TerritoryBaseRateEntity)
 
           var registry = new StandardServiceRegistryBuilder()
               .applySettings(cfg.getProperties())

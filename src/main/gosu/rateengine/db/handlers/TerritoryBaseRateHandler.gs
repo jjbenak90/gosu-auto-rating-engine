@@ -1,56 +1,92 @@
 package rateengine.db.handlers
 
-uses rateengine.db.DatabaseManager
+uses rateengine.db.hibernate.HibernateSessionManager
+uses rateengine.db.hibernate.TerritoryBaseRateEntity
+uses org.hibernate.Session
+uses org.hibernate.Transaction
 uses java.math.BigDecimal
-uses java.sql.Connection
-uses java.sql.PreparedStatement
-uses java.sql.ResultSet
-uses java.util.Date
+uses java.sql.Date
+uses java.util.ArrayList
+uses javax.persistence.criteria.Expression
+uses javax.persistence.criteria.Order
+uses javax.persistence.criteria.Predicate
 
 class TerritoryBaseRateHandler {
 
   private static final var DEFAULT_FALLBACK_VALUE : BigDecimal = BigDecimal.ZERO
 
-  private static final var SQL_TERRITORY_INDEX : int = 1
-  private static final var SQL_COVERAGE_INDEX : int = 2
-  private static final var SQL_BASE_RATE_DATE_START_INDEX : int = 3
-  private static final var SQL_BASE_RATE_DATE_END_INDEX : int = 4
-
   public static function getBaseLossCost(territoryCode : String, coverageType : String) : BigDecimal {
-    return getBaseLossCost(territoryCode, coverageType, new Date())
+    return getBaseLossCost(territoryCode, coverageType, new java.util.Date())
   }
 
-  public static function getBaseLossCost(territoryCode : String, coverageType : String, ratingDate : Date) : BigDecimal {
-    var effectiveDate = ratingDate != null ? ratingDate : new Date()
-    var conn : Connection = null
-    var stmt : PreparedStatement = null
-    var rs : ResultSet = null
+  public static function getBaseLossCost(
+      territoryCode : String,
+      coverageType : String,
+      ratingDate : java.util.Date
+  ) : BigDecimal {
+    var effectiveDate = ratingDate != null ? ratingDate : new java.util.Date()
+    var session : Session = null
+    var tx : Transaction = null
     var rate = DEFAULT_FALLBACK_VALUE
 
     try {
-      conn = DatabaseManager.getConnection()
-      var sql = "SELECT base_loss_cost FROM territory_base_rates " +
-          "WHERE territory_code = ? AND coverage_type = ? " +
-          "AND effective_date <= ? " +
-          "AND (expiration_date IS NULL OR ? < expiration_date) " +
-          "ORDER BY effective_date DESC LIMIT 1"
-      stmt = conn.prepareStatement(sql)
-      stmt.setString(SQL_TERRITORY_INDEX, territoryCode)
-      stmt.setString(SQL_COVERAGE_INDEX, coverageType)
-      var sqlDate = new java.sql.Date(effectiveDate.Time)
-      stmt.setDate(SQL_BASE_RATE_DATE_START_INDEX, sqlDate)
-      stmt.setDate(SQL_BASE_RATE_DATE_END_INDEX, sqlDate)
-      rs = stmt.executeQuery()
-      if (rs.next()) {
-        var bd = rs.getBigDecimal("base_loss_cost")
-        rate = bd != null ? bd : SystemParameterHandler.getParameter(SystemParameterHandler.PARAM_DEFAULT_BASE_RATE, effectiveDate)
+      var sqlDate = new Date(effectiveDate.Time)
+
+      session = HibernateSessionManager.openSession()
+      session.setDefaultReadOnly(true)
+      tx = session.beginTransaction()
+
+      var cb = session.getCriteriaBuilder()
+      var cq = cb.createQuery(BigDecimal)
+      var root = cq.from(TerritoryBaseRateEntity)
+
+      var territoryExpr = root.get("territoryCode") as Expression<String>
+      var coverageTypeExpr = root.get("coverageType") as Expression<String>
+      var baseLossCostExpr = root.get("baseLossCost") as Expression<BigDecimal>
+      var effectiveDateExpr = root.get("effectiveDate") as Expression<Date>
+      var expirationDateExpr = root.get("expirationDate") as Expression<Date>
+
+      var predicates = new ArrayList<Predicate>()
+      predicates.add(cb.equal(territoryExpr, territoryCode))
+      predicates.add(cb.equal(coverageTypeExpr, coverageType))
+      predicates.add(cb.lessThanOrEqualTo(effectiveDateExpr, sqlDate))
+      predicates.add(
+          cb.or(
+              cb.isNull(expirationDateExpr),
+              cb.greaterThan(expirationDateExpr, sqlDate)
+          )
+      )
+
+      var orders = new Order[] { cb.desc(effectiveDateExpr) }
+
+      cq.select(baseLossCostExpr)
+        .where(predicates.toArray(new Predicate[predicates.size()]))
+        .orderBy(orders)
+
+      var query = session.createQuery(cq)
+      query.setMaxResults(1)
+
+      var results = query.getResultList()
+      tx.commit()
+
+      if (results != null and not results.Empty and results.get(0) != null) {
+        rate = results.get(0)
       } else {
         rate = SystemParameterHandler.getParameter(SystemParameterHandler.PARAM_DEFAULT_BASE_RATE, effectiveDate)
       }
     } catch (e : Exception) {
+      if (tx != null and tx.isActive()) {
+        try {
+          tx.rollback()
+        } catch (rbEx : Exception) {}
+      }
       print("[DB ERROR] Failed to fetch base loss cost for ${territoryCode}/${coverageType} on ${effectiveDate}: " + e.getMessage())
     } finally {
-      DatabaseManager.closeQuietly(rs, stmt, conn)
+      if (session != null and session.isOpen()) {
+        try {
+          session.close()
+        } catch (cEx : Exception) {}
+      }
     }
 
     return rate

@@ -16,5 +16,6 @@
         <!-- Registered Hibernate entities -->
         <mapping class="rateengine.db.hibernate.QuoteAuditLogEntity"/>
         <mapping class="rateengine.db.hibernate.SystemParameterEntity"/>
+        <mapping class="rateengine.db.hibernate.TerritoryBaseRateEntity"/>
     </session-factory>
 </hibernate-configuration>
